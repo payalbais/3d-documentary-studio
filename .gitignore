@@ -8,6 +8,7 @@
 /Scripts/lib/*
 !/Scripts/lib/studio/
 !/Projects/
+!/Pipeline/
 /Projects/*
 !/Projects/01_Stepwell/
 /Projects/01_Stepwell/*
