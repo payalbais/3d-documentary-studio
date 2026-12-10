@@ -1,0 +1,20 @@
+# WHITELIST: ignore everything, then allow only shareable code.
+/*
+!/.gitignore
+!/.github/
+!/Scripts/
+/Scripts/*
+!/Scripts/lib/
+/Scripts/lib/*
+!/Scripts/lib/studio/
+!/Projects/
+/Projects/*
+!/Projects/01_Stepwell/
+/Projects/01_Stepwell/*
+!/Projects/01_Stepwell/Scripts/
+/Projects/01_Stepwell/Scripts/*
+!/Projects/01_Stepwell/Scripts/build_scene.py
+!/Projects/01_Stepwell/Scripts/shot02_cutaway.py
+__pycache__/
+*.pyc
+*.bak*

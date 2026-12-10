@@ -1,0 +1,56 @@
+name: bench
+on:
+  workflow_dispatch:
+    inputs:
+      frames: {description: "frames to render", default: "1,57,144"}
+      res: {description: "WxH", default: "540x960"}
+      cycles_samples: {description: "Cycles samples", default: "32"}
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [cycles, eevee]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender
+        uses: actions/cache@v4
+        with: {path: blender, key: blender-5.3.0-linux-x64}
+      - name: Cache Poly Haven textures
+        uses: actions/cache@v4
+        with: {path: Projects/01_Stepwell/Textures, key: polyhaven-stepwell-1k-v1}
+      - name: Install Blender + runtime libs
+        run: |
+          if [ ! -x blender/blender ]; then
+            curl -sSL -o b.tar.xz https://download.blender.org/release/Blender5.3/blender-5.3.0-linux-x64.tar.xz
+            mkdir -p blender && tar -xJf b.tar.xz -C blender --strip-components=1 && rm b.tar.xz
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libegl1 libgl1 libglx-mesa0 libgl1-mesa-dri libxi6 libxkbcommon0 \
+            libsm6 libxrender1 libxxf86vm1 libxfixes3 xvfb > /dev/null
+          blender/blender --version | head -1
+          nproc; free -g | head -2
+      - name: Render benchmark stills (${{ matrix.engine }})
+        run: |
+          E=${{ matrix.engine }}
+          S=$([ "$E" = cycles ] && echo "${{ inputs.cycles_samples }}" || echo 16)
+          ARGS="-b --factory-startup -P Projects/01_Stepwell/Scripts/shot02_cutaway.py -- --engine $E --samples $S --stills ${{ inputs.frames }} --res ${{ inputs.res }} --lite --no-save --out out/$E"
+          start=$(date +%s)
+          if ! blender/blender $ARGS > out_$E.log 2>&1 || ! ls out/$E/still_*.png >/dev/null 2>&1; then
+            echo "direct run failed -> retry under xvfb"; tail -5 out_$E.log
+            xvfb-run -a blender/blender $ARGS > out_$E.log 2>&1 || true
+          fi
+          echo "TOTAL $(( $(date +%s) - start )) s"
+          grep -E "\[shot02|\[render\]|\[eevee\] engine|Error" out_$E.log | head -20
+          ls -la out/$E || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-${{ matrix.engine }}
+          path: |
+            out/
+            out_*.log
