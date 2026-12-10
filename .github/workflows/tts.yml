@@ -21,8 +21,10 @@ jobs:
         with: {path: .hf, key: hf-indic-parler-tts-v1}
       - name: Install (CPU torch)
         run: |
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -r Pipeline/tts/requirements.txt
+          CPU=https://download.pytorch.org/whl/cpu
+          pip install -q torch torchaudio --index-url $CPU
+          pip install -q -r Pipeline/tts/requirements.txt --extra-index-url $CPU
+          python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__)"
       - name: Synthesize
         run: |
           V="${{ inputs.voice }}"
