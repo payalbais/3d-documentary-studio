@@ -342,7 +342,7 @@ def build(lite):
         v.co.x = min(v.co.x, XC)
     for v in wc.data.vertices:
         v.co.x = max(v.co.x, XC)
-    water_column(sec, mats["water"])
+    water_column(sec, materials.plain("WaterDepth", (0.02, 0.075, 0.065, 1.0), 0.25))  # visible water body in the cut
     soil_section(sec, mats["soil"], heights)
     n_sc = scatter([terr, terr_c], sec, cov, tmpl, mats)
     n_cov, n_dm = apply_dissolve(cov)

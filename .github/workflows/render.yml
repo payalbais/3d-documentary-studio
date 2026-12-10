@@ -1,0 +1,65 @@
+name: render-shot
+on:
+  workflow_dispatch:
+    inputs:
+      script: {description: "shot script", default: "Projects/01_Stepwell/Scripts/shot02_cutaway.py"}
+      frames: {description: "first-last frame", default: "1-144"}
+      chunks: {description: "parallel jobs (max 20)", default: "12"}
+      res: {description: "WxH", default: "1080x1920"}
+      samples: {description: "Cycles samples", default: "32"}
+      fps: {description: "fps for the mp4", default: "24"}
+      name: {description: "output name", default: "shot02_cutaway"}
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+    steps:
+      - id: p
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          a, b = map(int, "${{ inputs.frames }}".split("-"))
+          n = max(1, min(20, int("${{ inputs.chunks }}")))
+          total = b - a + 1
+          size = -(-total // n)
+          inc = [{"i": i, "range": f"{s}-{min(b, s + size - 1)}"} for i, s in enumerate(range(a, b + 1, size))]
+          print("matrix=" + json.dumps({"include": inc}))
+          PY
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-blender
+      - name: Render frames ${{ matrix.range }}
+        run: |
+          start=$(date +%s)
+          blender/blender -b --factory-startup -P "${{ inputs.script }}" -- --anim --frames ${{ matrix.range }} \
+            --engine cycles --samples ${{ inputs.samples }} --res ${{ inputs.res }} --no-save --out out > render.log 2>&1 || (tail -30 render.log; exit 1)
+          n=$(find out -name 'f_*.png' | wc -l)
+          echo "frames=$n time=$(( $(date +%s) - start ))s"; grep -E "\[render\]|\[shot02" render.log
+      - uses: actions/upload-artifact@v4
+        with: {name: "frames-${{ matrix.i }}", path: out/, retention-days: 3}
+  assemble:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {pattern: "frames-*", path: frames, merge-multiple: true}
+      - name: Encode MP4
+        run: |
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          dir=$(dirname "$(find frames -name 'f_*.png' | sort | head -1)")
+          first=$(ls "$dir" | sort | head -1 | grep -oE '[0-9]+'); echo "frames: $(ls "$dir" | wc -l) from $first"
+          ffmpeg -y -loglevel error -framerate ${{ inputs.fps }} -start_number $((10#$first)) -i "$dir/f_%04d.png" \
+            -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p -movflags +faststart "${{ inputs.name }}.mp4"
+          ffprobe -v error -show_entries format=duration:stream=width,height -of compact "${{ inputs.name }}.mp4"
+      - uses: actions/upload-artifact@v4
+        with: {name: "${{ inputs.name }}", path: "${{ inputs.name }}.mp4", retention-days: 14}
