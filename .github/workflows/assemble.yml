@@ -1,0 +1,32 @@
+name: assemble
+on:
+  workflow_dispatch:
+    inputs:
+      video_run: {description: "render-shot run id"}
+      video_artifact: {description: "artifact name with the mp4", default: "shot02_cutaway"}
+      tts_run: {description: "tts-hindi run id"}
+      name: {description: "output name", default: "final_test"}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch inputs
+        run: |
+          gh run download ${{ inputs.video_run }} -n "${{ inputs.video_artifact }}" -D in/video
+          gh run download ${{ inputs.tts_run }} -n narration -D in/tts
+          ls -R in
+      - name: Install ffmpeg + Devanagari font
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core > /dev/null && fc-list | grep -i devanagari | head -2
+      - name: Assemble
+        run: |
+          python3 Pipeline/assemble/assemble.py --video "$(ls in/video/*.mp4 | head -1)" \
+            --narration in/tts/narration.wav --timings in/tts/timings.json --out "${{ inputs.name }}.mp4"
+          ffprobe -v error -show_entries format=duration:stream=codec_name,width,height -of compact "${{ inputs.name }}.mp4"
+      - uses: actions/upload-artifact@v4
+        with: {name: "${{ inputs.name }}", path: "${{ inputs.name }}.*", retention-days: 14}
