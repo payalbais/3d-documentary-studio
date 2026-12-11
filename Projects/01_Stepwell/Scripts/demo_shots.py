@@ -420,14 +420,14 @@ def build_B(lite):
 
 
 # ------------------------------------------------------------------ shot C: monsoon
-def rain(col, f0, n_streaks=1600, seed=3):
+def rain(col, f0, n_streaks=3500, seed=3):
     """Thin bright streaks in a box in front of the camera; two stacked copies loop downward."""
     rnd = random.Random(seed)
     bm = bmesh.new()
     H_ = 26.0
     for _ in range(n_streaks):
         x, y, z = rnd.uniform(-16, 14), rnd.uniform(-18, 10), rnd.uniform(0, H_)
-        _add_box(bm, x - 0.012, x + 0.012, y - 0.012, y + 0.012, z, z + rnd.uniform(0.8, 1.3))
+        _add_box(bm, x - 0.005, x + 0.005, y - 0.005, y + 0.005, z, z + rnd.uniform(0.5, 0.9))
     mat = materials.plain("Rain", (0.75, 0.8, 0.85, 1.0), 0.2)
     b = next(nd for nd in mat.node_tree.nodes if nd.type == "BSDF_PRINCIPLED")
     if "Emission Color" in b.inputs:

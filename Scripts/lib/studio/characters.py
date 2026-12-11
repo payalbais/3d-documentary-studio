@@ -42,6 +42,16 @@ def spawn(kind, col, location=(0, 0, 0), facing_deg=-90.0, palette=None, tag=Non
     _n["i"] += 1
     tag = tag or f"{kind}{_n['i']}"
     objs = _import(os.path.join(ASSETS, f"{kind}.glb"))
+    # the glTF importer adds helper meshes (bone display shapes, e.g. "Icosphere" in "glTF_not_exported");
+    # they must never render
+    helpers = [o for o in objs if any(c.name.startswith("glTF_not_exported") for c in o.users_collection)
+               or (o.type == "MESH" and o.name.startswith("Icosphere"))]
+    for o in helpers:
+        o.hide_render = o.hide_viewport = True
+    objs = [o for o in objs if o not in helpers]
+    for c in list(bpy.data.collections):
+        if c.name.startswith("glTF_not_exported"):
+            c.hide_render = True
     for o in objs:
         for c in o.users_collection:
             c.objects.unlink(o)
@@ -90,6 +100,8 @@ def spawn(kind, col, location=(0, 0, 0), facing_deg=-90.0, palette=None, tag=Non
                 slot.link = "OBJECT"
                 slot.material = done[m.name]
     _clear_anim(arm)
+    kept = [o.name for o in objs if o.type == "MESH"]
+    print(f"[characters] {tag}: render meshes {kept}; hidden helpers {[o.name for o in helpers]}")
     return {"root": root, "arm": arm, "objs": objs, "kind": kind, "tag": tag}
 
 
