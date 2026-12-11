@@ -290,6 +290,9 @@ def build_cut_world(lite):
         if o.name.startswith(("Rock_", "Shrub_")) and not (o.location.x < BX and abs(o.location.y) < BY):
             blk.objects.unlink(o)
             rest.objects.link(o)
+    for o in list(rest.objects):  # keep the camera corridor (east of the cut) clear of rocks/shrubs
+        if o.name.startswith(("Rock_", "Shrub_")) and o.location.x > 0 and -35 < o.location.y < 15:
+            bpy.data.objects.remove(o, do_unlink=True)
     sun()
     return {"sec": sec, "blk": blk, "rest": rest, "mats": mats, "water": water}
 
@@ -421,15 +424,15 @@ def build_B(lite):
 
 
 # ------------------------------------------------------------------ shot C: monsoon
-def rain(col, f0, n_streaks=3500, seed=3):
+def rain(col, f0, n_streaks=1400, seed=3):
     """Thin bright streaks in a box in front of the camera; two stacked copies loop downward."""
     rnd = random.Random(seed)
     bm = bmesh.new()
     H_ = 26.0
     for _ in range(n_streaks):
-        x, y, z = rnd.uniform(-16, 14), rnd.uniform(-18, 10), rnd.uniform(0, H_)
-        _add_box(bm, x - 0.005, x + 0.005, y - 0.005, y + 0.005, z, z + rnd.uniform(0.5, 0.9))
-    mat = materials.plain("Rain", (0.75, 0.8, 0.85, 1.0), 0.2)
+        x, y, z = rnd.uniform(-16, 4), rnd.uniform(-16, 8), rnd.uniform(0, H_)
+        _add_box(bm, x - 0.003, x + 0.003, y - 0.003, y + 0.003, z, z + rnd.uniform(0.35, 0.6))
+    mat = materials.plain("Rain", (0.55, 0.6, 0.65, 1.0), 0.2)
     b = next(nd for nd in mat.node_tree.nodes if nd.type == "BSDF_PRINCIPLED")
     if "Emission Color" in b.inputs:
         b.inputs["Emission Color"].default_value = (0.8, 0.85, 0.9, 1)
@@ -596,8 +599,8 @@ def build_C(lite):
     ch.play(cow, "Eating", 1, n)
     check_feet(bvh, [m1, m2, wmn, cow], n)
 
-    cam, tgt = cp.rig(lens=32)
-    cp.apply(cam, tgt, [(1, (8, -12, -4), (-12, -3, -6.5), 32), (n, (10, -7, -1), (-12, 1, -6), 32)])
+    cam, tgt = cp.rig(lens=35)   # close to the villagers on the west stairs
+    cp.apply(cam, tgt, [(1, (3, -10, -3.0), (-12, -4, -5.0), 35), (n, (4, -5, -2.0), (-12, 1, -6.0), 35)])
 
 
 def main():
