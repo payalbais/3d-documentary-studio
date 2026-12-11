@@ -7,6 +7,7 @@ on:
       stills: {description: "frames", default: "1,72,144"}
       res: {description: "WxH", default: "360x640"}
       samples: {description: "Cycles samples", default: "16"}
+      extra: {description: "extra script args, e.g. --closeup farmer", default: ""}
 permissions:
   contents: read
 jobs:
@@ -30,8 +31,8 @@ jobs:
       - uses: ./.github/actions/setup-blender
       - name: Render stills shot ${{ matrix.shot }}
         run: |
-          blender/blender -b --factory-startup -P "${{ inputs.script }}" -- --shot ${{ matrix.shot }} --stills ${{ inputs.stills }} \
-            --engine cycles --samples ${{ inputs.samples }} --res ${{ inputs.res }} --no-save --out out > render.log 2>&1 || (tail -40 render.log; exit 1)
-          grep -E "^\[|Error|Traceback" render.log | grep -v "^\[polyhaven" | tail -20
+          blender/blender -b --factory-startup -P "${{ inputs.script }}" -- --shot ${{ matrix.shot }} --stills ${{ inputs.stills }} ${{ inputs.extra }} \
+            --engine cycles --samples ${{ inputs.samples }} --res ${{ inputs.res }} --no-save --out out > render.log 2>&1 || (tail -60 render.log; exit 1)
+          grep -E "^\[|Error|Traceback" render.log | grep -v "^\[polyhaven" | tail -30
       - uses: actions/upload-artifact@v4
         with: {name: "stills-${{ matrix.shot }}", path: "out/*.png", retention-days: 3}
