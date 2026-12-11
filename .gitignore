@@ -16,6 +16,7 @@
 /Projects/01_Stepwell/Scripts/*
 !/Projects/01_Stepwell/Scripts/build_scene.py
 !/Projects/01_Stepwell/Scripts/shot02_cutaway.py
+!/Projects/01_Stepwell/Scripts/demo_shots.py
 __pycache__/
 *.pyc
 *.bak*

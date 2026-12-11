@@ -1,0 +1,37 @@
+name: preview-stills
+on:
+  workflow_dispatch:
+    inputs:
+      script: {description: "shot script", default: "Projects/01_Stepwell/Scripts/demo_shots.py"}
+      shots: {description: "comma list of --shot values", default: "A,B,C"}
+      stills: {description: "frames", default: "1,72,144"}
+      res: {description: "WxH", default: "360x640"}
+      samples: {description: "Cycles samples", default: "16"}
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shots: ${{ steps.p.outputs.shots }}
+    steps:
+      - id: p
+        run: python3 -c "import json;print('shots='+json.dumps('${{ inputs.shots }}'.split(',')))" >> "$GITHUB_OUTPUT"
+  stills:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shot: ${{ fromJSON(needs.plan.outputs.shots) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-blender
+      - name: Render stills shot ${{ matrix.shot }}
+        run: |
+          blender/blender -b --factory-startup -P "${{ inputs.script }}" -- --shot ${{ matrix.shot }} --stills ${{ inputs.stills }} \
+            --engine cycles --samples ${{ inputs.samples }} --res ${{ inputs.res }} --no-save --out out > render.log 2>&1 || (tail -40 render.log; exit 1)
+          grep -E "^\[|Error|Traceback" render.log | grep -v "^\[polyhaven" | tail -20
+      - uses: actions/upload-artifact@v4
+        with: {name: "stills-${{ matrix.shot }}", path: "out/*.png", retention-days: 3}
