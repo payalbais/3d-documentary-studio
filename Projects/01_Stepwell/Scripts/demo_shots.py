@@ -20,6 +20,7 @@ import build_scene as B  # noqa: E402  (puts Scripts/lib on sys.path)
 import shot02_cutaway as S  # noqa: E402
 import bpy, bmesh  # noqa: E402
 from mathutils import Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
 from studio import core, materials, lighting, polyhaven, characters as ch, camera_presets as cp  # noqa: E402
 
 FPS = 24
@@ -45,6 +46,7 @@ def parse_args():
     p.add_argument("--engine", default="cycles", choices=["eevee", "cycles"])
     p.add_argument("--no-save", action="store_true")
     p.add_argument("--lite", action="store_true")
+    p.add_argument("--closeup", default="", help="QA: name of a character root to follow with a close camera")
     p.add_argument("--out", default=os.path.join(B.PROJECT, "Preview_Renders", "demo"))
     return p.parse_args(argv)
 
@@ -457,6 +459,67 @@ def _pot_bm():
     return bm
 
 
+def walk_surface(cols, skip=("Water", "WaterColumn", "Rain")):
+    """BVH of everything people can stand on (evaluated, world space), excluding water/rain."""
+    deps = bpy.context.evaluated_depsgraph_get()
+    verts, polys = [], []
+    for col in cols:
+        for o in col.all_objects:
+            if o.type != "MESH" or o.hide_render or o.name.startswith(skip):
+                continue
+            ev = o.evaluated_get(deps)
+            me = ev.to_mesh()
+            mw = ev.matrix_world
+            base = len(verts)
+            verts.extend(mw @ v.co for v in me.vertices)
+            polys.extend([base + i for i in p.vertices] for p in me.polygons)
+            ev.to_mesh_clear()
+    return BVHTree.FromPolygons(verts, polys)
+
+
+def ground_z(bvh, x, y, z_hint, reach=0.6):
+    """Highest walkable surface under (x, y) not more than `reach` above the hint."""
+    hit = bvh.ray_cast(Vector((x, y, z_hint + reach)), Vector((0, 0, -1)), 5.0)
+    return None if hit[0] is None else hit[0].z
+
+
+def snap_path(bvh, pts, step=0.12):
+    """Densify a route and put every sample exactly on the surface below it."""
+    out = []
+    for a, b in zip(pts, pts[1:]):
+        a, b = Vector(a), Vector(b)
+        n = max(1, int((b - a).length / step))
+        for i in range(n):
+            p = a.lerp(b, i / n)
+            z = ground_z(bvh, p.x, p.y, max(a.z, b.z))
+            if z is None:
+                raise RuntimeError(f"[ground] no surface under {tuple(round(c, 2) for c in p)}")
+            out.append((p.x, p.y, z))
+    z = ground_z(bvh, pts[-1][0], pts[-1][1], pts[-1][2])
+    out.append((pts[-1][0], pts[-1][1], z if z is not None else pts[-1][2]))
+    return out
+
+
+def check_feet(bvh, chars, n, tol=0.05):
+    """Fail the render if any character's feet are off the ground at any frame."""
+    scene = bpy.context.scene
+    worst = 0.0
+    for f in range(1, n + 1, 2):
+        scene.frame_set(f)
+        for c in chars:
+            p = c["root"].matrix_world.translation
+            z = ground_z(bvh, p.x, p.y, p.z, reach=0.3)
+            gap = abs(p.z - z) if z is not None else 99.0
+            near = [ground_z(bvh, p.x + dx, p.y + dy, p.z, reach=0.3) for dx, dy in ((0.25, 0), (-0.25, 0), (0, 0.25), (0, -0.25))]
+            flat = z is not None and all(g is not None and abs(g - z) < 0.02 for g in near)
+            lim = tol if flat else B.H / 5 + 0.03     # on a stair the body may sit between two treads
+            worst = max(worst, gap if flat else 0.0)
+            if gap > lim:
+                raise RuntimeError(f"[feet] {c['tag']} off the ground by {gap:.2f} m at frame {f} pos {tuple(round(v, 2) for v in p)}")
+    scene.frame_set(1)
+    print(f"[feet] OK: {len(chars)} characters grounded on every 2nd frame, worst gap on flat ground {worst * 100:.1f} cm")
+
+
 def build_C(lite):
     w = build_cut_world(lite)
     for ob in list(w["blk"].all_objects):
@@ -490,35 +553,40 @@ def build_C(lite):
 
     def descent(k0, k1, u_pref, d=1):
         u = min(wall_stairs(k0), key=lambda s: abs(s - u_pref))
-        pts = []
+        x = -(B.AX0 - k0 * B.D) + 0.45
+        pts = [(x - 0.9, u, -k0 * B.H), (x, u, -k0 * B.H)]           # from ledge k0 onto the landing
         for k in range(k0, k1):
             x = -(B.AX0 - k * B.D) + 0.45
-            pts.append((x, u, -k * B.H))
-            pts.append((x, u + d * half, -(k + 1) * B.H))
-            nxt = [s for s in wall_stairs(k + 1) if (s - u) * d > 0]
+            pts.append((x, u + d * (half + 0.15), -(k + 1) * B.H))   # down the flight onto ledge k+1
+            nxt = [s for s in wall_stairs(k + 1) if (s - u) * d > half]
             if k + 1 == k1 or not nxt:
-                pts.append((x + 0.5, u + d * (half + 0.8), -(k + 1) * B.H))
+                pts.append((x, u + d * (half + 1.2), -(k + 1) * B.H))
                 break
             u = min(nxt, key=lambda s: abs(s - u))
+            pts.append((x, u, -(k + 1) * B.H))                         # along ledge k+1
+            pts.append((x + B.D, u, -(k + 1) * B.H))                   # step onto landing k+1
         return pts
 
+    bvh = walk_surface([w["sec"]])
     kurta = {"LightBlue": (0.92, 0.9, 0.84), "Beige": (0.92, 0.9, 0.84), "Red": (0.85, 0.3, 0.02),
              "Brown2": (0.35, 0.2, 0.1), "Blue": (0.92, 0.9, 0.84)}
     m1 = ch.spawn("farmer", pc, tag="farmer", palette=kurta)
-    ch.walk_path(m1, 1, n, descent(3, 6, -5.0))
+    ch.walk_path(m1, 1, n, snap_path(bvh, descent(3, 6, -5.0)))
     m2 = ch.spawn("worker", pc, tag="worker", palette={**kurta, "Red": (0.7, 0.05, 0.04)})
-    ch.walk_path(m2, 1, n, descent(2, 5, -8.0))
+    ch.walk_path(m2, 1, n, snap_path(bvh, descent(2, 5, -8.0)))
     k = 6
     ax = B.AX0 - (k - 1) * B.D
     busy = wall_stairs(k - 1)
     y = next(y for y in sorted((5.0 + i * 0.3 for i in range(-20, 21)), key=lambda v: abs(v - 5.0))
              if all(abs(y - s) > half + 0.5 for s in busy))
-    wmn = ch.spawn("woman", pc, (-ax + 0.55, y, -k * B.H), facing_deg=0, tag="woman")
+    wz = ground_z(bvh, -ax + 0.55, y, -k * B.H)
+    wmn = ch.spawn("woman", pc, (-ax + 0.55, y, wz), facing_deg=0, tag="woman")
     ch.play(wmn, "Idle", 1, n)
     pot = core.mesh_object("Pot", _pot_bm(), pc, materials.plain("Clay", (0.42, 0.14, 0.05, 1), 0.6), smooth=True)
-    pot.location = (-ax + 0.55 + 0.3, y + 0.25, -k * B.H + 0.15)
-    cow = ch.spawn("cow", pc, (-19.0, 6.0, 0.02), facing_deg=-60, tag="cow")
+    pot.location = (-ax + 0.55 + 0.3, y + 0.3, wz + 0.15)
+    cow = ch.spawn("cow", pc, (-19.0, 6.0, ground_z(bvh, -19.0, 6.0, 0.0)), facing_deg=90, tag="cow")
     ch.play(cow, "Eating", 1, n)
+    check_feet(bvh, [m1, m2, wmn, cow], n)
 
     cam, tgt = cp.rig(lens=32)
     cp.apply(cam, tgt, [(1, (8, -12, -4), (-12, -3, -6.5), 32), (n, (10, -7, -1), (-12, 1, -6), 32)])
@@ -532,6 +600,14 @@ def main():
     {"A": build_A, "B": build_B, "C": build_C}[a.shot](a.lite)
     add_backdrop()
     scene = bpy.context.scene
+    if a.closeup:  # QA camera ~3.5 m from the character, slightly above, tracking it
+        tgt = bpy.data.objects[f"Char_{a.closeup}"]
+        cd = bpy.data.cameras.new("QA"); cd.lens = 35
+        qa = bpy.data.objects.new("QA", cd); scene.collection.objects.link(qa)
+        qa.parent = tgt
+        qa.location = (0, -2.2 / tgt.scale.x, 1.6 / tgt.scale.x)   # in front (model faces -Y)
+        tc = qa.constraints.new("TRACK_TO"); tc.target = tgt; tc.track_axis = "TRACK_NEGATIVE_Z"; tc.up_axis = "UP_Y"
+        scene.camera = qa
     scene.frame_start, scene.frame_end = 1, L["n"]
     print(f"[demo {a.shot}] built in {time.time() - t:.1f}s objects={len(bpy.data.objects)} length={L['n']} cues={L['cues']}")
     if not a.no_save:
