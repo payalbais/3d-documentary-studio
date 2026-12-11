@@ -16,10 +16,10 @@ sys.path.insert(0, HERE)
 import build_scene as B  # noqa: E402  (puts Scripts/lib on sys.path)
 import shot02_cutaway as S  # noqa: E402
 import bpy, bmesh  # noqa: E402
-from studio import core, materials, lighting, people, camera_presets as cp  # noqa: E402
+from studio import core, materials, lighting, people, polyhaven, camera_presets as cp  # noqa: E402
 
 FPS, FRAMES = 24, 144
-DROP = 28.0          # build-up: pieces fall from this height
+DROP = 22.0          # build-up: pieces fall from this height
 SINK = 60.0          # cutaway: cover sinks this far
 PIT_BOTTOM = S.PIT_BOTTOM
 _add_box, _instance = core.add_box, core.instance
@@ -81,6 +81,11 @@ def rim_box(bm, xmin, xmax, ymin, ymax, zmin, zmax):
     ymin, ymax = max(ymin, B.RIM[2]), min(ymax, B.RIM[3])
     if xmax - xmin > 1e-4 and ymax - ymin > 1e-4:
         _add_box(bm, xmin, xmax, ymin, ymax, zmin, zmax)
+
+
+def add_backdrop():
+    path = polyhaven.hdri(B.SKY_HDRI, os.path.join(B.PROJECT, "Textures"), res="4k")
+    lighting.sky_backdrop(path, strength=0.9, rotation_deg=60)
 
 
 def finish_render(a, scene, name):
@@ -198,14 +203,14 @@ def build_A(lite):
     lighting.sky_and_sun(elevation_deg=35, azimuth_deg=115, sun_strength=5.5, sky_strength=0.22, sun_angle_deg=0.5)
     cam, tgt = cp.rig(lens=24)
     cp.apply(cam, tgt, [
-        (1,   (-34, -52, 46), (0, 2, -6), 24),
-        (72,  (-6, -60, 40),  (0, 3, -6), None),
-        (144, (30, -50, 36),  (0, 4, -5), 24),
+        (1,   (-30, -46, 40), (0, 10, -4), 24),
+        (72,  (-4, -54, 36),  (0, 10, -5), None),
+        (144, (28, -44, 32),  (0, 9, -5), 24),
     ])
 
 
 # ------------------------------------------------------------------ shot B: cutaway (cover sinks away)
-def sink_cover(cov, f0=30, f1=84):
+def sink_cover(cov, f0=30, f1=72):
     n = 0
     for ob in [o for o in list(cov.all_objects) if o is not None]:
         if ob.type != "MESH":
@@ -230,8 +235,8 @@ def build_B(lite):
 
     def cam():
         c, t = cp.rig(lens=24)
-        cp.apply(c, t, [(1, (52, -40, 32), (0, 2, -4), 24), (84, (44, -14, 14), (-1, 6, -8), None),
-                        (144, (33, 1, 5), (-2, 6, -6), 24)])
+        cp.apply(c, t, [(1, (52, -40, 32), (0, 6, -4), 24), (84, (42, -12, 10), (-1, 6, -8), None),
+                        (144, (30, 2, -3), (-2, 5, -7), 24)])
     S.build_camera = cam
     S.build(lite)
 
@@ -251,8 +256,8 @@ def build_C(lite):
     S.apply_dissolve = lambda cov: (_hide_all(cov), (0, 0))[1]
 
     def cam():
-        c, t = cp.rig(lens=28)
-        cp.apply(c, t, [(1, (14, -11, -3.5), (-11, -2, -7.5), 28), (144, (18, -6, 0.5), (-11, 1, -6.5), 28)])
+        c, t = cp.rig(lens=32)
+        cp.apply(c, t, [(1, (8, -12, -4), (-12, -3, -6.5), 32), (144, (10, -7, -1), (-12, 1, -6), 32)])
     S.build_camera = cam
     S.build(lite)
     scene = bpy.context.scene
@@ -323,6 +328,7 @@ def main():
     a = parse_args()
     t = time.time()
     {"A": build_A, "B": build_B, "C": build_C}[a.shot](a.lite)
+    add_backdrop()
     scene = bpy.context.scene
     scene.frame_start, scene.frame_end = 1, FRAMES
     print(f"[demo {a.shot}] built in {time.time() - t:.1f}s objects={len(bpy.data.objects)}")

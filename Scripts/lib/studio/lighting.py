@@ -72,3 +72,28 @@ def hdri(hdri_path, strength=1.0, rotation_deg=0.0):
     nt.links.new(env.outputs["Color"], bg.inputs["Color"])
     bg.inputs["Strength"].default_value = strength
     return world
+
+
+def sky_backdrop(hdri_path, strength=1.0, rotation_deg=0.0):
+    """Show a cloudy HDRI to the CAMERA only; lighting stays on the physical sky + sun lamp."""
+    world = bpy.context.scene.world
+    nt = world.node_tree
+    bg = next(n for n in nt.nodes if n.type == "BACKGROUND")
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_WORLD")
+    env = nt.nodes.new("ShaderNodeTexEnvironment")
+    env.image = bpy.data.images.load(hdri_path, check_existing=True)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Rotation"].default_value[2] = math.radians(rotation_deg)
+    nt.links.new(tc.outputs["Generated"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], env.inputs["Vector"])
+    bg2 = nt.nodes.new("ShaderNodeBackground")
+    nt.links.new(env.outputs["Color"], bg2.inputs["Color"])
+    bg2.inputs["Strength"].default_value = strength
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs[0])
+    nt.links.new(bg.outputs[0], mix.inputs[1])
+    nt.links.new(bg2.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    print(f"[lighting] sky backdrop {hdri_path}")

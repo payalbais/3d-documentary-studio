@@ -26,7 +26,7 @@ PIT_Y = (B.RIM[2], B.RIM[3])   # masonry footprint = paved rim; soil all around 
 PIT_BOTTOM = -(B.N + 3) * B.H  # lowest masonry
 SPAN = 90.0                    # half-size of soil face / excavation floor
 
-_side = {"v": None}
+_side = {"v": None, "n": 0}
 _add_box, _instance = core.add_box, core.instance
 
 
@@ -48,7 +48,10 @@ def parse_args():
 # ------------------------------------------------------------------ clipping the build
 def _clip_box(bm, xmin, xmax, ymin, ymax, zmin, zmax):
     if _side["v"] == "section":
-        xmax = min(xmax, XC)
+        # every cap gets its own tiny offset: coincident caps of overlapping boxes made Cycles
+        # shadow rays self-intersect -> pitch-black bands on the cut face
+        _side["n"] += 1
+        xmax = min(xmax, XC - 0.003 * (_side["n"] % 7))
     elif _side["v"] == "cover":
         xmin = max(xmin, XC)
     xmin, xmax = max(xmin, B.RIM[0]), min(xmax, B.RIM[1])  # stone only inside the rim footprint,

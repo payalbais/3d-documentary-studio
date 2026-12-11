@@ -46,7 +46,8 @@ def _bsdf(nt):
 
 
 def pbr_stone(name, maps, tile_m=2.0, tint=(1.0, 1.0, 1.0, 1.0), bump=0.6, rough_mult=1.0,
-              variation=0.10, damp_top=None, damp_height=1.5, damp_color=(0.45, 0.5, 0.38, 1.0)):
+              variation=0.10, damp_top=None, damp_height=1.5, damp_color=(0.45, 0.5, 0.38, 1.0),
+              breakup_scale=0.15, breakup_range=(0.78, 1.08)):
     """Photo-scanned PBR material from a Poly Haven maps dict, with per-object colour variation,
     large-scale tonal breakup (hides tiling) and optional damp/moss darkening below world height damp_top."""
     mat = bpy.data.materials.new(name)
@@ -85,14 +86,14 @@ def pbr_stone(name, maps, tile_m=2.0, tint=(1.0, 1.0, 1.0, 1.0), bump=0.6, rough
 
     # large-scale tonal breakup
     nz = N.new("ShaderNodeTexNoise"); nz.location = (-950, 800)
-    nz.inputs["Scale"].default_value = 0.15
+    nz.inputs["Scale"].default_value = breakup_scale
     nz.inputs["Detail"].default_value = 4.0
     link(tc.outputs["Object"], nz.inputs["Vector"])
     ramp = N.new("ShaderNodeMapRange"); ramp.location = (-750, 800)
     ramp.inputs["From Min"].default_value = 0.35
     ramp.inputs["From Max"].default_value = 0.65
-    ramp.inputs["To Min"].default_value = 0.78
-    ramp.inputs["To Max"].default_value = 1.08
+    ramp.inputs["To Min"].default_value = breakup_range[0]
+    ramp.inputs["To Max"].default_value = breakup_range[1]
     link(nz.outputs["Fac"], ramp.inputs["Value"])
     gray = N.new("ShaderNodeCombineColor"); gray.location = (-550, 800)
     for i in range(3):

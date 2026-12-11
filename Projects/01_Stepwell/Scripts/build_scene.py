@@ -35,6 +35,7 @@ SLAB = 0.35
 FPS, SECONDS = 30, 25
 FRAMES = FPS * SECONDS
 
+SKY_HDRI = "kloofendal_48d_partly_cloudy_puresky"  # Poly Haven CC0, camera backdrop only
 TEX = {  # Poly Haven CC0 textures
     "stone": "large_sandstone_blocks_01",
     "carved": "sandstone_cracks",
@@ -71,8 +72,8 @@ def build_materials(tex_dir, res="2k"):
             mats[key] = materials.pbr_stone("Stone_Carved", maps, tile_m=size, tint=(1.0, 0.86, 0.7, 1),
                                             bump=0.4, damp_top=WATER_Z + 1.5, damp_height=2.0)
         else:
-            mats[key] = materials.pbr_stone("Ground", maps, tile_m=size, tint=(1.0, 0.88, 0.72, 1),
-                                            bump=0.5, variation=0.0)
+            mats[key] = materials.pbr_stone("Ground", maps, tile_m=size * 1.5, tint=(1.0, 0.8, 0.52, 1),
+                                            bump=0.5, variation=0.0, breakup_scale=0.025, breakup_range=(0.62, 1.18))
     mats["water"] = materials.water(color=(0.006, 0.022, 0.014, 1.0), ripple=0.08)
     nz = next(n for n in mats["water"].node_tree.nodes if n.type == "TEX_NOISE")  # slow moving ripples
     nz.noise_dimensions = "4D"
@@ -218,8 +219,13 @@ def build_pavilion(col, mat, pillar, dome):
         chhatri(col, mat, pillar, dome, sx * 19.0, -17.0, 0.0, 0.85, f"rim{sx}")
 
 
-def build_terrain(col, mat, half=300.0, step=2.0):
+def build_terrain(col, mat, half=300.0, step=2.0, far=3000.0):
+    """Grid is dense near the stepwell and stretched toward the horizon (edge at `far` m, no visible end)."""
     n = int(2 * half / step) + 1
+    kw = far / half - 1.0
+
+    def warp(u):
+        return u * (1.0 + kw * (abs(u) / half) ** 3)
     xmin, xmax, ymin, ymax = RIM
 
     def dist_rim(x, y):
@@ -234,19 +240,19 @@ def build_terrain(col, mat, half=300.0, step=2.0):
     bm = bmesh.new()
     verts = []
     for j in range(n):
-        y = -half + j * step
+        y = warp(-half + j * step)
         row = []
         for i in range(n):
-            x = -half + i * step
+            x = warp(-half + i * step)
             d = dist_rim(x, y)
-            hills = noise.fractal(Vector((x * 0.008, y * 0.008, 0.0)), 1.0, 2.0, 5) * 10.0 + d * 0.03
+            hills = noise.fractal(Vector((x * 0.008, y * 0.008, 0.0)), 1.0, 2.0, 5) * 10.0 + min(d, 250.0) * 0.03
             micro = noise.fractal(Vector((x * 0.15, y * 0.15, 3.1)), 1.0, 2.0, 3) * 0.18
             z = smooth(8, 90, d) * hills + smooth(0.5, 4, d) * micro
             row.append(bm.verts.new((x, y, z)))
         verts.append(row)
     for j in range(n - 1):
         for i in range(n - 1):
-            cx, cy = -half + (i + 0.5) * step, -half + (j + 0.5) * step
+            cx, cy = warp(-half + (i + 0.5) * step), warp(-half + (j + 0.5) * step)
             if xmin < cx < xmax and ymin < cy < ymax:
                 continue
             bm.faces.new((verts[j][i], verts[j][i + 1], verts[j + 1][i + 1], verts[j + 1][i]))

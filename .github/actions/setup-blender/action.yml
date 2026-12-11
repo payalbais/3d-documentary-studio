@@ -6,7 +6,7 @@ runs:
     - uses: actions/cache@v4
       with: {path: blender, key: blender-5.3.0-linux-x64}
     - uses: actions/cache@v4
-      with: {path: Projects/01_Stepwell/Textures, key: polyhaven-stepwell-v1}
+      with: {path: Projects/01_Stepwell/Textures, key: polyhaven-stepwell-v2}
     - shell: bash
       run: |
         if [ ! -x blender/blender ]; then
