@@ -79,8 +79,8 @@ jobs:
           RES="${{ inputs.res }}"; SPP="${{ inputs.samples }}"
           RES="${RES:-$(python3 $PT get "${{ inputs.plan }}" res)}"; SPP="${SPP:-$(python3 $PT get "${{ inputs.plan }}" samples)}"
           start=$(date +%s)
-          blender/blender -b --factory-startup -P "${{ matrix.script }}" -- ${{ matrix.args }} --anim --frames ${{ matrix.range }} \
-            --engine cycles --samples $SPP --res $RES --no-save --out "out/${{ matrix.shot }}" > render.log 2>&1 || (tail -60 render.log; exit 1)
+          blender/blender -b --factory-startup --python-exit-code 1 -P "${{ matrix.script }}" -- ${{ matrix.args }} --anim --frames ${{ matrix.range }} \
+            --engine cycles --samples $SPP --res $RES --no-save --out "out/${{ matrix.shot }}" > render.log 2>&1 || (grep -v "^.polyhaven" render.log | tail -60; exit 1)
           echo "frames=$(find out -name 'f_*.png' | wc -l) time=$(( $(date +%s) - start ))s"
           grep -E "^\[(render|demo|look|characters|lighting)|Error|Warning: .*action" render.log | head -30 || true
       - uses: actions/upload-artifact@v4

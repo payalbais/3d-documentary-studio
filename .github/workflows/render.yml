@@ -41,7 +41,7 @@ jobs:
       - name: Render frames ${{ matrix.range }}
         run: |
           start=$(date +%s)
-          blender/blender -b --factory-startup -P "${{ inputs.script }}" -- --anim --frames ${{ matrix.range }} \
+          blender/blender -b --factory-startup --python-exit-code 1 -P "${{ inputs.script }}" -- --anim --frames ${{ matrix.range }} \
             --engine cycles --samples ${{ inputs.samples }} --res ${{ inputs.res }} --no-save --out out > render.log 2>&1 || (tail -30 render.log; exit 1)
           n=$(find out -name 'f_*.png' | wc -l)
           echo "frames=$n time=$(( $(date +%s) - start ))s"; grep -E "\[render\]|\[shot02" render.log
