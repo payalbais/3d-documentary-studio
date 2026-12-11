@@ -163,7 +163,7 @@ def base_materials(lite):
     mats = B.build_materials(tex, res)
     g = polyhaven.texture(GROUND_TEX, tex, res=res)
     mats["ground"] = materials.pbr_stone("Sand", g, tile_m=polyhaven.real_size_m(GROUND_TEX, 15.0) * 0.5,
-                                         tint=(1.0, 0.86, 0.62, 1), bump=0.4, variation=0.0,
+                                         tint=(0.86, 0.6, 0.33, 1), bump=0.4, variation=0.0,
                                          breakup_scale=0.02, breakup_range=(0.8, 1.12))
     s = polyhaven.texture(SOIL_TEX, tex, res=res)
     mats["soil"] = materials.pbr_stone("Soil", s, tile_m=2.0, tint=(0.95, 0.66, 0.45, 1), bump=0.8,
@@ -190,7 +190,7 @@ def warp(u):
     return u * (1.0 + (FAR / HALF - 1.0) * (abs(u) / HALF) ** 3)
 
 
-BX, BY = warp(60.0), warp(44.0)   # cake-slice block: 0 < x < BX, |y| < BY (on grid lines -> straight edges)
+BX, BY = warp(26.0), warp(28.0)   # cake-slice block (just around the stepwell): 0 < x < BX, |y| < BY (on grid lines -> straight edges)
 
 
 def split_terrain(terr, cols):
@@ -409,14 +409,15 @@ def build_B(lite):
             continue
         z = ob.location.z
         ob.keyframe_insert("location", index=2, frame=fc)
-        ob.location.z = z + 95.0
+        ob.location.z = z + 70.0
         ob.keyframe_insert("location", index=2, frame=f1)
         ease(ob, "location", "CUBIC", "EASE_IN")
         hidden_from(ob, f1 + 1)
     cam, tgt = cp.rig(lens=24)
     n = L["n"]
-    cp.apply(cam, tgt, [(1, (86, -56, 30), (0, 4, -4), 24), (T(0.45), (68, -32, 18), (0, 5, -6), None),
-                        (T(0.75), (40, -6, 6), (-1, 5, -7), None), (n, (30, 2, -3), (-2, 5, -7), 24)])
+    # camera stays above ground and outside the slice footprint; looks over the trench rim at the cut
+    cp.apply(cam, tgt, [(1, (70, -48, 30), (0, 4, -4), 24), (T(0.45), (56, -20, 18), (0, 5, -6), None),
+                        (T(0.75), (42, -4, 10), (-1, 5, -7), None), (n, (36, 2, 7), (-2, 5, -7.5), 24)])
 
 
 # ------------------------------------------------------------------ shot C: monsoon
