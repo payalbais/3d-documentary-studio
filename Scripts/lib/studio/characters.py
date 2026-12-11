@@ -9,11 +9,12 @@ Model forward = Blender -Y (glTF +Z), so facing_deg is the compass direction the
 """
 import math, os
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.normpath(os.path.join(HERE, "..", "..", "..", "Pipeline", "assets", "characters"))
-HEIGHT = {"farmer": 1.72, "worker": 1.72, "woman": 1.6, "cow": 1.45}
+HEIGHT = {"farmer": 1.72, "worker": 1.72, "female": 1.6, "cow": 1.45}
+HATS = {"farmer": ["Beige", "Red"], "worker": ["Worker_Yellow"]}   # head-mesh materials that form the western hat
 _n = {"i": 0}
 
 
@@ -37,7 +38,57 @@ def _bbox(objs):
     return lo, hi
 
 
-def spawn(kind, col, location=(0, 0, 0), facing_deg=-90.0, palette=None, tag=None):
+def _strip_hat(objs, kind):
+    """Delete the hat faces (by material) from the head mesh; returns the head object."""
+    import bmesh
+    head = next((o for o in objs if o.type == "MESH" and o.name.lower().endswith("_head")), None)
+    if head is None or kind not in HATS:
+        return head
+    kill = {i for i, m in enumerate(head.data.materials) if m and any(m.name.startswith(h) for h in HATS[kind])}
+    bm = bmesh.new()
+    bm.from_mesh(head.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in kill], context="FACES")
+    bm.to_mesh(head.data)
+    bm.free()
+    return head
+
+
+def _add_turban(c, head, color, tag):
+    """Pagdi: two flattened spheres on top of the head, parented to the Head bone (moves with the walk)."""
+    import bmesh
+    from . import materials
+    arm = c["arm"]
+    bone = next((b.name for b in arm.data.bones if b.name == "Head"), None) if arm else None
+    if head is None or bone is None:
+        raise RuntimeError(f"[characters] {tag}: no head mesh / Head bone for the turban")
+    bpy.context.view_layer.update()
+    lo, hi = _bbox([head])
+    r = (hi.x - lo.x) / 2 * 1.08
+    bm = bmesh.new()
+    a = bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=1.0)
+    for v in a["verts"]:
+        v.co = Vector((v.co.x * r, v.co.y * r * 1.05, v.co.z * r * 0.62))
+    b = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=1.0)
+    for v in b["verts"]:
+        v.co = Vector((v.co.x * r * 0.55, v.co.y * r * 0.55 + r * 0.25, v.co.z * r * 0.45 + r * 0.42))
+    me = bpy.data.meshes.new(f"Turban_{tag}")
+    bm.to_mesh(me)
+    bm.free()
+    me.shade_smooth()
+    me.materials.append(materials.plain(f"Turban_{tag}", (*color[:3], 1.0), 0.85))
+    tb = bpy.data.objects.new(f"Turban_{tag}", me)
+    for col in c["root"].users_collection:
+        col.objects.link(tb)
+    world = Matrix.Translation(Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.z - r * 0.15)))
+    tb.parent = arm
+    tb.parent_type = "BONE"
+    tb.parent_bone = bone
+    bpy.context.view_layer.update()
+    tb.matrix_world = world
+    return tb
+
+
+def spawn(kind, col, location=(0, 0, 0), facing_deg=-90.0, palette=None, tag=None, turban=None):
     """Import a character, scale to real height, put feet at `location`, recolour materials by name."""
     _n["i"] += 1
     tag = tag or f"{kind}{_n['i']}"
@@ -85,7 +136,8 @@ def spawn(kind, col, location=(0, 0, 0), facing_deg=-90.0, palette=None, tag=Non
                 m = slot.material
                 if m is None:
                     continue
-                key = next((k for k in palette if m.name.startswith(k)), None)
+                keys = [k for k in palette if m.name.startswith(k)]
+                key = max(keys, key=len) if keys else None   # "Brown2" must not match "Brown"
                 if key is None:
                     continue
                 if m.name not in done:
@@ -100,9 +152,14 @@ def spawn(kind, col, location=(0, 0, 0), facing_deg=-90.0, palette=None, tag=Non
                 slot.link = "OBJECT"
                 slot.material = done[m.name]
     _clear_anim(arm)
+    c = {"root": root, "arm": arm, "objs": objs, "kind": kind, "tag": tag}
+    if turban:
+        head = _strip_hat(objs, kind)
+        c["turban"] = _add_turban(c, head, turban, tag)
     kept = [o.name for o in objs if o.type == "MESH"]
-    print(f"[characters] {tag}: render meshes {kept}; hidden helpers {[o.name for o in helpers]}")
-    return {"root": root, "arm": arm, "objs": objs, "kind": kind, "tag": tag}
+    print(f"[characters] {tag}: render meshes {kept}; hidden helpers {[o.name for o in helpers]}"
+          + (f"; turban at z {c['turban'].matrix_world.translation.z:.2f}" if turban else ""))
+    return c
 
 
 def _clear_anim(arm):

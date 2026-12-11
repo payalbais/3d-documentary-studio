@@ -568,11 +568,14 @@ def build_C(lite):
         return pts
 
     bvh = walk_surface([w["sec"]])
-    kurta = {"LightBlue": (0.92, 0.9, 0.84), "Beige": (0.92, 0.9, 0.84), "Red": (0.85, 0.3, 0.02),
-             "Brown2": (0.35, 0.2, 0.1), "Blue": (0.92, 0.9, 0.84)}
-    m1 = ch.spawn("farmer", pc, tag="farmer", palette=kurta)
+    # Indian village clothing: white kurta / dhoti, coloured pagdi
+    farmer_cols = {"LightBlue": (0.9, 0.88, 0.82), "Brown": (0.9, 0.88, 0.82), "Beige": (0.9, 0.88, 0.82),
+                   "Brown2": (0.25, 0.14, 0.07)}
+    m1 = ch.spawn("farmer", pc, tag="farmer", palette=farmer_cols, turban=(0.85, 0.32, 0.02))
     ch.walk_path(m1, 1, n, snap_path(bvh, descent(3, 6, -5.0)))
-    m2 = ch.spawn("worker", pc, tag="worker", palette={**kurta, "Red": (0.7, 0.05, 0.04)})
+    worker_cols = {"Worker_Vest": (0.9, 0.88, 0.82), "Worker_Yellow": (0.9, 0.88, 0.82), "LightBrown": (0.9, 0.88, 0.82),
+                   "Brown": (0.88, 0.86, 0.8), "Brown2": (0.88, 0.86, 0.8), "Grey": (0.25, 0.14, 0.07), "Black": (0.2, 0.12, 0.06)}
+    m2 = ch.spawn("worker", pc, tag="worker", palette=worker_cols, turban=(0.75, 0.05, 0.05))
     ch.walk_path(m2, 1, n, snap_path(bvh, descent(2, 5, -8.0)))
     k = 6
     ax = B.AX0 - (k - 1) * B.D
@@ -583,8 +586,10 @@ def build_C(lite):
     if y is None:
         raise RuntimeError(f"[C] no free spot on ledge {k}; flights at {busy}")
     wz = ground_z(bvh, -ax + 0.55, y, -k * B.H)
-    wmn = ch.spawn("woman", pc, (-ax + 0.55, y, wz), facing_deg=0, tag="woman")
-    ch.play(wmn, "Idle", 1, n)
+    salwar = {"Shirt": (0.72, 0.06, 0.12), "Jacket": (0.72, 0.06, 0.12), "LightJacket": (0.95, 0.6, 0.05),
+              "Pants": (0.95, 0.6, 0.05), "Shoes": (0.25, 0.12, 0.05), "Hair": (0.02, 0.015, 0.01), "HairBase": (0.02, 0.015, 0.01)}
+    wmn = ch.spawn("female", pc, (-ax + 0.55, y, wz), facing_deg=0, tag="woman", palette=salwar)
+    ch.play(wmn, "Female_Idle", 1, n)
     pot = core.mesh_object("Pot", _pot_bm(), pc, materials.plain("Clay", (0.42, 0.14, 0.05, 1), 0.6), smooth=True)
     pot.location = (-ax + 0.55 + 0.3, y + 0.3, wz + 0.15)
     cow = ch.spawn("cow", pc, (-19.0, 6.0, ground_z(bvh, -19.0, 6.0, 0.0)), facing_deg=90, tag="cow")
