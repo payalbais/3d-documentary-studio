@@ -66,7 +66,7 @@ WrapStyle: 2
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Word,{font},{size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,100,100,0,0,1,9,4,2,60,60,640,1
+Style: Word,{font},{size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,100,100,0,0,1,11,5,2,60,60,700,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -77,18 +77,23 @@ def write_words_ass(timings, path, font, size):
     """One big word at a time (pop-in), timed by character share of each line. *word* = gold highlight."""
     ev = []
     for t in timings:
-        words = t.get("display", t["text"]).split()
-        weights = [len(w.strip("*")) + 2 for w in words]
-        total = sum(weights) or 1
-        cur, span = t["start"] + LEAD, t["end"] - t["start"]
-        for w, wt in zip(words, weights):
-            d = span * wt / total
+        if t.get("words"):  # real aligned word times (Pipeline/tts/align.py)
+            items = [(x["w"], LEAD + x["start"], LEAD + x["end"]) for x in t["words"]]
+        else:
+            words = t.get("display", t["text"]).split()
+            weights = [len(w.strip("*")) + 2 for w in words]
+            total = sum(weights) or 1
+            cur, span, items = t["start"] + LEAD, t["end"] - t["start"], []
+            for w, wt in zip(words, weights):
+                items.append((w, cur, cur + span * wt / total))
+                cur += span * wt / total
+        for w, cur, end in items:
+            d = end - cur
             hi = "*" in w
             txt = w.replace("*", "")
             col = r"\c&H0000D7FF&" if hi else ""
             ev.append(f"Dialogue: 0,{ts(cur)},{ts(cur + d)},Word,,0,0,0,,"
                       + r"{\fscx72\fscy72\t(0,110,\fscx100\fscy100)" + col + "}" + txt)
-            cur += d
     with open(path, "w", encoding="utf-8") as f:
         f.write(WORD_HEAD.format(font=font, size=size) + "\n".join(ev) + "\n")
 

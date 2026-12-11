@@ -6,11 +6,11 @@
   "chunks_per_shot": 6,
   "voice": "",
   "shots": [
-    {"id": "A", "script": "Projects/01_Stepwell/Scripts/demo_shots.py", "args": "--shot A", "frames": 144,
+    {"id": "A", "script": "Projects/01_Stepwell/Scripts/demo_shots.py", "args": "--shot A", "frames": 144, "cues": {"build": "लोगों"},
      "line": "सैकड़ों साल पहले, पानी बचाने के लिए लोगों ने ज़मीन के अंदर सीढ़ियाँ बनाईं।"},
-    {"id": "B", "script": "Projects/01_Stepwell/Scripts/demo_shots.py", "args": "--shot B", "frames": 144,
+    {"id": "B", "script": "Projects/01_Stepwell/Scripts/demo_shots.py", "args": "--shot B", "frames": 144, "cues": {"cut": "काटकर"},
      "line": "बीच से काटकर देखें, तो ये कई मंज़िल नीचे तक जाती हैं।"},
-    {"id": "C", "script": "Projects/01_Stepwell/Scripts/demo_shots.py", "args": "--shot C", "frames": 144,
+    {"id": "C", "script": "Projects/01_Stepwell/Scripts/demo_shots.py", "args": "--shot C", "frames": 144, "cues": {"rain": "बारिश"},
      "line": "बारिश का पानी यहीं जमा होता था, और इसे कहते हैं *बावड़ी*।"}
   ]
 }
