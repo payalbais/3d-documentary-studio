@@ -60,6 +60,14 @@ def spawn(kind, col, location=(0, 0, 0), facing_deg=-90.0, palette=None, tag=Non
     root.scale = (s, s, s)
     root.location = location
     root.rotation_euler = (0, 0, math.radians(facing_deg) + math.pi / 2)
+    bpy.context.view_layer.update()
+    lo2, hi2 = _bbox(objs)
+    h = hi2.z - lo2.z
+    print(f"[characters] {tag}: raw height {hi.z - lo.z:.3f} -> scale {s:.4f} -> {h:.2f} m "
+          f"(w {hi2.x - lo2.x:.2f} x d {hi2.y - lo2.y:.2f}), feet z {lo2.z:.2f} vs {location[2]:.2f}")
+    target = HEIGHT.get(kind, 1.7)
+    if abs(h - target) > 0.1 * target or abs(lo2.z - location[2]) > 0.05:
+        raise RuntimeError(f"[characters] {tag} size/placement wrong: height {h:.2f} m (want {target}), feet {lo2.z:.2f}")
     if palette:
         done = {}
         for o in objs:

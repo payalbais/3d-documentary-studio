@@ -603,13 +603,16 @@ def main():
     {"A": build_A, "B": build_B, "C": build_C}[a.shot](a.lite)
     add_backdrop()
     scene = bpy.context.scene
-    if a.closeup:  # QA camera ~3.5 m from the character, slightly above, tracking it
+    if a.closeup:  # QA: camera 4 m from the character (world units), aimed at its waist, following it
         tgt = bpy.data.objects[f"Char_{a.closeup}"]
-        cd = bpy.data.cameras.new("QA"); cd.lens = 35
+        cd = bpy.data.cameras.new("QA"); cd.lens = 28
         qa = bpy.data.objects.new("QA", cd); scene.collection.objects.link(qa)
-        qa.parent = tgt
-        qa.location = (0, -2.2 / tgt.scale.x, 1.6 / tgt.scale.x)   # in front (model faces -Y)
-        tc = qa.constraints.new("TRACK_TO"); tc.target = tgt; tc.track_axis = "TRACK_NEGATIVE_Z"; tc.up_axis = "UP_Y"
+        aim = bpy.data.objects.new("QA_aim", None); scene.collection.objects.link(aim)
+        c1 = aim.constraints.new("COPY_LOCATION"); c1.target = tgt
+        c1.use_offset = True; aim.location = (0, 0, 0.9)
+        c2 = qa.constraints.new("COPY_LOCATION"); c2.target = tgt
+        c2.use_offset = True; qa.location = (3.0, -2.5, 1.8)
+        tc = qa.constraints.new("TRACK_TO"); tc.target = aim; tc.track_axis = "TRACK_NEGATIVE_Z"; tc.up_axis = "UP_Y"
         scene.camera = qa
     scene.frame_start, scene.frame_end = 1, L["n"]
     print(f"[demo {a.shot}] built in {time.time() - t:.1f}s objects={len(bpy.data.objects)} length={L['n']} cues={L['cues']}")
