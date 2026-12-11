@@ -203,9 +203,9 @@ def build_A(lite):
     lighting.sky_and_sun(elevation_deg=35, azimuth_deg=115, sun_strength=5.5, sky_strength=0.22, sun_angle_deg=0.5)
     cam, tgt = cp.rig(lens=24)
     cp.apply(cam, tgt, [
-        (1,   (-30, -46, 40), (0, 10, -4), 24),
-        (72,  (-4, -54, 36),  (0, 10, -5), None),
-        (144, (28, -44, 32),  (0, 9, -5), 24),
+        (1,   (-26, -40, 30), (0, 16, -2), 24),
+        (72,  (-4, -46, 28),  (0, 16, -3), None),
+        (144, (24, -38, 26),  (0, 13, -3), 24),
     ])
 
 
