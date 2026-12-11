@@ -53,39 +53,61 @@ def _strip_hat(objs, kind):
     return head
 
 
-def _add_turban(c, head, color, tag):
-    """Pagdi: two flattened spheres on top of the head, parented to the Head bone (moves with the walk)."""
+def _head_top(c):
+    """World (x, y) of the Head bone and z of the top of the character."""
+    arm = c["arm"]
+    bone = arm.data.bones.get("Head") if arm else None
+    if bone is None:
+        raise RuntimeError(f"[characters] {c['tag']}: no Head bone")
+    bpy.context.view_layer.update()
+    p = arm.matrix_world @ bone.head_local
+    lo, hi = _bbox([o for o in c["objs"] if o.type == "MESH"])
+    return p.x, p.y, hi.z, "Head"
+
+
+def attach_head(c, ob, z_off=0.0):
+    """Put a prop on top of the head and parent it to the Head bone (follows walk/idle)."""
+    x, y, top, bone = _head_top(c)
+    for col in c["root"].users_collection:
+        col.objects.link(ob)
+    ob.parent = c["arm"]
+    ob.parent_type = "BONE"
+    ob.parent_bone = bone
+    bpy.context.view_layer.update()
+    ob.matrix_world = Matrix.Translation(Vector((x, y, top + z_off)))
+    return ob
+
+
+def _blob_mesh(name, parts, color):
+    """parts = [(scale_xyz, offset_xyz)] of spheres (metres)."""
     import bmesh
     from . import materials
-    arm = c["arm"]
-    bone = next((b.name for b in arm.data.bones if b.name == "Head"), None) if arm else None
-    if head is None or bone is None:
-        raise RuntimeError(f"[characters] {tag}: no head mesh / Head bone for the turban")
-    bpy.context.view_layer.update()
-    lo, hi = _bbox([head])
-    r = (hi.x - lo.x) / 2 * 1.08
     bm = bmesh.new()
-    a = bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=1.0)
-    for v in a["verts"]:
-        v.co = Vector((v.co.x * r, v.co.y * r * 1.05, v.co.z * r * 0.62))
-    b = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=1.0)
-    for v in b["verts"]:
-        v.co = Vector((v.co.x * r * 0.55, v.co.y * r * 0.55 + r * 0.25, v.co.z * r * 0.45 + r * 0.42))
-    me = bpy.data.meshes.new(f"Turban_{tag}")
+    for sc, off in parts:
+        r = bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=1.0)
+        for v in r["verts"]:
+            v.co = Vector((v.co.x * sc[0] + off[0], v.co.y * sc[1] + off[1], v.co.z * sc[2] + off[2]))
+    me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
     me.shade_smooth()
-    me.materials.append(materials.plain(f"Turban_{tag}", (*color[:3], 1.0), 0.85))
-    tb = bpy.data.objects.new(f"Turban_{tag}", me)
-    for col in c["root"].users_collection:
-        col.objects.link(tb)
-    world = Matrix.Translation(Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.z - r * 0.15)))
-    tb.parent = arm
-    tb.parent_type = "BONE"
-    tb.parent_bone = bone
-    bpy.context.view_layer.update()
-    tb.matrix_world = world
-    return tb
+    me.materials.append(materials.plain(name, (*color[:3], 1.0), 0.8))
+    return bpy.data.objects.new(name, me)
+
+
+def add_turban(c, color):
+    tb = _blob_mesh(f"Turban_{c['tag']}", [((0.15, 0.16, 0.085), (0, 0, 0)), ((0.13, 0.14, 0.07), (0, 0.01, 0.06)),
+                                           ((0.06, 0.06, 0.05), (0, 0.04, 0.11))], color)
+    return attach_head(c, tb, z_off=-0.03)
+
+
+def add_matka(c, color=(0.45, 0.15, 0.05)):
+    """Clay pot carried on the head: round body + neck + rim, with a cloth ring (indhoni) under it."""
+    pot = _blob_mesh(f"Matka_{c['tag']}", [((0.2, 0.2, 0.17), (0, 0, 0.2)), ((0.08, 0.08, 0.07), (0, 0, 0.37)),
+                                           ((0.095, 0.095, 0.025), (0, 0, 0.42))], color)
+    ring = _blob_mesh(f"Indhoni_{c['tag']}", [((0.1, 0.1, 0.03), (0, 0, 0.015))], (0.8, 0.55, 0.05))
+    attach_head(c, ring, z_off=-0.02)
+    return attach_head(c, pot, z_off=-0.02)
 
 
 def spawn(kind, col, location=(0, 0, 0), facing_deg=-90.0, palette=None, tag=None, turban=None):
@@ -154,8 +176,8 @@ def spawn(kind, col, location=(0, 0, 0), facing_deg=-90.0, palette=None, tag=Non
     _clear_anim(arm)
     c = {"root": root, "arm": arm, "objs": objs, "kind": kind, "tag": tag}
     if turban:
-        head = _strip_hat(objs, kind)
-        c["turban"] = _add_turban(c, head, turban, tag)
+        _strip_hat(objs, kind)
+        c["turban"] = add_turban(c, turban)
     kept = [o.name for o in objs if o.type == "MESH"]
     print(f"[characters] {tag}: render meshes {kept}; hidden helpers {[o.name for o in helpers]}"
           + (f"; turban at z {c['turban'].matrix_world.translation.z:.2f}" if turban else ""))

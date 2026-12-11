@@ -569,7 +569,7 @@ def build_C(lite):
 
     bvh = walk_surface([w["sec"]])
     # Indian village clothing: white kurta / dhoti, coloured pagdi
-    farmer_cols = {"LightBlue": (0.9, 0.88, 0.82), "Brown": (0.9, 0.88, 0.82), "Beige": (0.9, 0.88, 0.82),
+    farmer_cols = {"LightBlue": (0.9, 0.88, 0.82), "Brown": (0.36, 0.2, 0.12), "Beige": (0.9, 0.88, 0.82),
                    "Brown2": (0.25, 0.14, 0.07)}
     m1 = ch.spawn("farmer", pc, tag="farmer", palette=farmer_cols, turban=(0.85, 0.32, 0.02))
     ch.walk_path(m1, 1, n, snap_path(bvh, descent(3, 6, -5.0)))
@@ -590,8 +590,7 @@ def build_C(lite):
               "Pants": (0.95, 0.6, 0.05), "Shoes": (0.25, 0.12, 0.05), "Hair": (0.02, 0.015, 0.01), "HairBase": (0.02, 0.015, 0.01)}
     wmn = ch.spawn("female", pc, (-ax + 0.55, y, wz), facing_deg=0, tag="woman", palette=salwar)
     ch.play(wmn, "Female_Idle", 1, n)
-    pot = core.mesh_object("Pot", _pot_bm(), pc, materials.plain("Clay", (0.42, 0.14, 0.05, 1), 0.6), smooth=True)
-    pot.location = (-ax + 0.55 + 0.3, y + 0.3, wz + 0.15)
+    ch.add_matka(wmn)
     cow = ch.spawn("cow", pc, (-19.0, 6.0, ground_z(bvh, -19.0, 6.0, 0.0)), facing_deg=90, tag="cow")
     ch.play(cow, "Eating", 1, n)
     check_feet(bvh, [m1, m2, wmn, cow], n)
