@@ -432,7 +432,7 @@ def rain(col, f0, n_streaks=3500, seed=3):
     b = next(nd for nd in mat.node_tree.nodes if nd.type == "BSDF_PRINCIPLED")
     if "Emission Color" in b.inputs:
         b.inputs["Emission Color"].default_value = (0.8, 0.85, 0.9, 1)
-        b.inputs["Emission Strength"].default_value = 0.6
+        b.inputs["Emission Strength"].default_value = 0.3
     a = core.mesh_object("RainA", bm, col, mat)
     a.location.z = -12.0
     bcopy = a.copy(); bcopy.name = "RainB"; col.objects.link(bcopy)

@@ -106,8 +106,8 @@ def add_matka(c, color=(0.45, 0.15, 0.05)):
     pot = _blob_mesh(f"Matka_{c['tag']}", [((0.2, 0.2, 0.17), (0, 0, 0.2)), ((0.08, 0.08, 0.07), (0, 0, 0.37)),
                                            ((0.095, 0.095, 0.025), (0, 0, 0.42))], color)
     ring = _blob_mesh(f"Indhoni_{c['tag']}", [((0.1, 0.1, 0.03), (0, 0, 0.015))], (0.8, 0.55, 0.05))
-    attach_head(c, ring, z_off=-0.02)
-    return attach_head(c, pot, z_off=-0.02)
+    attach_head(c, ring, z_off=-0.05)
+    return attach_head(c, pot, z_off=-0.06)
 
 
 def spawn(kind, col, location=(0, 0, 0), facing_deg=-90.0, palette=None, tag=None, turban=None):
