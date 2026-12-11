@@ -577,8 +577,11 @@ def build_C(lite):
     k = 6
     ax = B.AX0 - (k - 1) * B.D
     busy = wall_stairs(k - 1)
-    y = next(y for y in sorted((5.0 + i * 0.3 for i in range(-20, 21)), key=lambda v: abs(v - 5.0))
-             if all(abs(y - s) > half + 0.5 for s in busy))
+    # free gap between two flights is 1.2 m -> stand in its middle (>= 0.35 m clear of each flight)
+    cands = sorted((5.0 + i * 0.05 for i in range(-120, 121)), key=lambda v: abs(v - 5.0))
+    y = next((y for y in cands if all(abs(y - s) >= half + 0.35 for s in busy)), None)
+    if y is None:
+        raise RuntimeError(f"[C] no free spot on ledge {k}; flights at {busy}")
     wz = ground_z(bvh, -ax + 0.55, y, -k * B.H)
     wmn = ch.spawn("woman", pc, (-ax + 0.55, y, wz), facing_deg=0, tag="woman")
     ch.play(wmn, "Idle", 1, n)
